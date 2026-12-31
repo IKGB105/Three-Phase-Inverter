@@ -93,7 +93,12 @@ The PCB is still a work in progress (the last log entry is "add zones"), so ther
 
 Still open, for the team to decide:
 
-- **Split pours.** `+VBUS`, `GND_P` and `GND_L` are each split into islands that are not connected to each other (4 unconnected items in DRC). For example, the phase-C `+VBUS` region (C22/C27/C28/Q5) does not reach the phase-A/B region. Joining them is a current-capacity decision, not a cosmetic one.
+- **Grounds are isolated by design, but each one is broken up inside itself.** `GND_L` (MCU/opto LED side) and `GND_P` (driver/power side) are kept apart on purpose by the PC817 optocouplers, and that part is correct. The problem is that each net is split into islands that never meet, because the board is routed on B.Cu only:
+  - `GND_L` is in 3 pieces. The opto LED cathode resistors R22–R27 return to the NPill through J7.1, but only the piece holding J7.1 also holds R26/R27 (phase 3). R22–R25 (phases 1 and 2) have no return path, so those four gate signals would never switch.
+  - `GND_P` is in 2 pieces. U7 (phase-1 IR2110) and Q3 sit on an island that is not connected to the main pour with the bridge rectifier and bus capacitors.
+  - `+VBUS` is in several pieces. Q2's drain is alone on a 10 mm² island, and the phase-C region (Q5, C22/C27/C28) does not reach the rest of the bus.
+
+  Each split needs a copper link inside the same net: a wire jumper, or a short F.Cu hop if the board can be double-sided. The link must stay within the same net and never cross between `GND_L` and `GND_P`, so the opto isolation is kept. DRC reports these as 4 unconnected items.
 - **Courtyard overlaps.** 9 overlaps in the resistor stacks next to each IR2110 (2.54 mm pitch with 2.5 mm bodies). These can be built but are very tight.
 - **ERC.** The errors come from the Pill symbol, whose pins are all typed as inputs. That is a symbol issue, not a wiring one.
 
