@@ -86,23 +86,22 @@ This project implements a three-phase inverter circuit using power electronics c
 
 ## Layout status (Dec 2026 review)
 
-The PCB is still a work in progress (the last log entry is "add zones"), so there are no fabrication files or CI checks yet. A review pass fixed two real defects:
+There are no fabrication files or CI checks yet: 9 courtyard overlaps remain, listed below. The review pass fixed every connectivity problem without adding jumpers or using F.Cu. The board is still routed on B.Cu only.
 
-- **Q1 gate was not connected.** The R8 → Q1 gate segment was missing; phases B and C had theirs. Without it the high-side MOSFET of phase A would float. The segment was added on B.Cu at the same 0.5 mm width as the other gate traces.
+- **Q1 gate was not connected.** The R8 → Q1 gate segment was missing; phases B and C had theirs. It was added at the same 0.5 mm width as the other gate traces.
 - **GND_P clearance.** The diagonal GND_P link between U7 pins 11 and 13 passed 0.25 mm from pin 12 (`LIN`), under the 0.4 mm `Power` clearance. It is now routed as an L around the pin.
+- **Pours rearranged so every net is one piece (4 unconnected items → 0).** `GND_L` (MCU/opto LED side) and `GND_P` (driver/power side) stay isolated by the PC817s as designed. The problem was that each net was broken up inside itself:
+  - **`GND_L`** was in 3 pieces, so the phase-1/2 opto LEDs (R22–R25) had no return to J7. The `GND_P` pour covered the whole board with a higher priority, so it ate into the logic strip. `GND_L` now has the higher priority inside its own outline (the strip left of the optos), and it fills as one piece.
+  - **`+VBUS`** was in 3 pieces, because the U_OUT/M_OUT output traces cut the bus into bands on a single layer. The two overlapping `+VBUS` zones were merged into one, and that zone now also runs down the free right-hand margin *behind* J2/J4, entering each phase band from the right. The redundant tail of the track that grounded H4 was removed: it crossed that margin, and H4 already sits in the `GND_P` pour.
+  - **`GND_P`** keeps a strip along the board edge, outside `+VBUS`. That strip ties the bridge rectifier / bus-cap band to the bottom band. The last two splits were at the IR2110 output pins: the U_OUT/M_OUT/L_OUT trace leaves pin 5, and the only gap for the pour was blocked by pin 4. Pin 4 of the IR2110 is **NC** (no internal connection), so on U8 and U9 it is tied to `GND_P` and the pour flows through it.
+- **Note for future edits.** Pin 4 is a *hidden* no-connect pin in the KiCad symbol, so that tie exists only on the PCB. Schematic parity reports it as two `net_conflict` warnings, which are expected. If you run *Update PCB from Schematic*, set U8/U9 pin 4 back to `GND_P` afterwards, or the `GND_P` split comes back. Note also that the pours keep the original 0.5 mm zone clearance. If the bus is mains-rectified, consider a larger clearance between `+VBUS` and the J2/J4 output pads.
 
-Still open, for the team to decide:
+Still open:
 
-- **Grounds are isolated by design, but each one is broken up inside itself.** `GND_L` (MCU/opto LED side) and `GND_P` (driver/power side) are kept apart on purpose by the PC817 optocouplers, and that part is correct. The problem is that each net is split into islands that never meet, because the board is routed on B.Cu only:
-  - `GND_L` is in 3 pieces. The opto LED cathode resistors R22–R27 return to the NPill through J7.1, but only the piece holding J7.1 also holds R26/R27 (phase 3). R22–R25 (phases 1 and 2) have no return path, so those four gate signals would never switch.
-  - `GND_P` is in 2 pieces. U7 (phase-1 IR2110) and Q3 sit on an island that is not connected to the main pour with the bridge rectifier and bus capacitors.
-  - `+VBUS` is in several pieces. Q2's drain is alone on a 10 mm² island, and the phase-C region (Q5, C22/C27/C28) does not reach the rest of the bus.
-
-  Each split needs a copper link inside the same net: a wire jumper, or a short F.Cu hop if the board can be double-sided. The link must stay within the same net and never cross between `GND_L` and `GND_P`, so the opto isolation is kept. DRC reports these as 4 unconnected items.
-- **Courtyard overlaps.** 9 overlaps in the resistor stacks next to each IR2110 (2.54 mm pitch with 2.5 mm bodies). These can be built but are very tight.
+- **Courtyard overlaps.** 9 overlaps in the resistor stacks next to each IR2110 (2.54 mm pitch with 2.5 mm bodies). They can be built but are very tight.
 - **ERC.** The errors come from the Pill symbol, whose pins are all typed as inputs. That is a symbol issue, not a wiring one.
 
-To reproduce: `kicad-cli pcb drc --refill-zones design/MOTOR_TRIFASICO/MOTOR_TRIFASICO.kicad_pcb`.
+To reproduce: `kicad-cli pcb drc --schematic-parity --refill-zones design/MOTOR_TRIFASICO/MOTOR_TRIFASICO.kicad_pcb`. It reports 0 unconnected items, and only the 9 courtyard errors remain.
 
 ## Credit
 Built as coursework with 
